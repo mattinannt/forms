@@ -36,7 +36,7 @@
   "devDependencies": {
     "@apidevtools/swagger-parser": "^13.1.0",
     "@axe-core/playwright": "^4.14.1",
-    "@eslint/js": "^9.39.5",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.3",
