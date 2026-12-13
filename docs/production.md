@@ -121,6 +121,8 @@ The agent also refuses a tag that points at a release built from an older commit
 
 Expect a few seconds of unavailability while the container is replaced.
 
+The pipeline ships only the application image. Changes under `deploy/` (scripts, Compose file, host configuration, Cloudflare rules) reach the server when an operator reruns `./deploy/provision.sh`.
+
 ### Manual rollback
 
 ```sh
@@ -129,7 +131,7 @@ sudo cat /var/lib/forms/deploy/history          # pick a previous digest
 sudo forms-deploy sha256:<digest>                # verifies the signature and deploys it
 ```
 
-Then point the tag at the same digest so the agent does not move forward again, for example by rerunning the `main.yml` run for that commit or with `.github/scripts/retag.sh`. Code and data roll back separately. If a migration must be undone, restore the matching pre-deployment backup (see below).
+The agent rolls forward to the `production` tag on its next run, within a minute. To stay on the older release, first pause the agent with `sudo systemctl stop forms-deploy.timer`, then point the tag at the same digest with `GHCR_USER=… GHCR_TOKEN=… .github/scripts/retag.sh <owner>/forms sha256:<digest> production` (a token with `write:packages`) and start the timer again. A fix merged to `main` also rolls forward normally. Code and data roll back separately. If a migration must be undone, restore the matching pre-deployment backup (see below).
 
 ## Backups and restoration
 

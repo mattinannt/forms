@@ -11,6 +11,7 @@
 # Usage: forms-deploy            deploy the channel tag if it changed
 #        forms-deploy <digest>   deploy a specific signed digest (manual rollback)
 set -euo pipefail
+cd /
 
 # shellcheck source=/dev/null
 . /etc/forms/deploy.env

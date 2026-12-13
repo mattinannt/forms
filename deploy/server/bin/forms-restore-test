@@ -5,6 +5,7 @@
 #
 # Usage: forms-restore-test [backup-file]
 set -euo pipefail
+cd /
 
 dir=/var/lib/forms/backups
 backup=${1:-$(find "$dir" -maxdepth 1 -name 'forms-*.sqlite.zst' -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)}

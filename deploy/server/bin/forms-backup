@@ -8,6 +8,7 @@
 # consistent snapshot including committed WAL content while the
 # application keeps running. Never copy the live database file directly.
 set -euo pipefail
+cd /
 
 kind=${1:-manual}
 case $kind in hourly | predeploy | manual) ;; *) echo "unknown kind $kind" >&2; exit 2 ;; esac
