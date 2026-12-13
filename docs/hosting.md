@@ -53,8 +53,8 @@ For a restore, start with a clean checkout at the backed-up revision on an isola
 ```sh
 export COMPOSE_PROJECT_NAME=forms-restore
 docker compose build
-docker compose run --rm --no-deps -v "$backup_dir:/backup:ro" --user 0 forms \
-  sh -ec 'test ! -e /data/forms.sqlite && cp -R /backup/. /data/ && chown -R node:node /data'
+tar -C "$backup_dir" -cf - . | docker compose run --rm --no-deps -T forms \
+  sh -ec 'test ! -e /data/forms.sqlite && tar -x -C /data'
 docker compose up --wait
 ```
 
