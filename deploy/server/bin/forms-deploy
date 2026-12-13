@@ -105,12 +105,17 @@ revision=$(docker image inspect --format '{{ index .Config.Labels "org.openconta
 created_epoch() {
   local created
   created=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.created" }}' "$1" 2>/dev/null) || return 1
+  [[ -n $created && $created != "<no value>" ]] || return 1
   date -d "$created" +%s 2>/dev/null
 }
 if [[ -z ${1:-} && -n $current ]]; then
   docker pull -q "${FORMS_IMAGE_REPO}@${current}" >/dev/null 2>&1 || true
-  new_time=$(created_epoch "$image" || echo 0)
-  old_time=$(created_epoch "${FORMS_IMAGE_REPO}@${current}" || echo 0)
+  # Fail closed: without both timestamps the release order is unknown.
+  if ! new_time=$(created_epoch "$image") || ! old_time=$(created_epoch "${FORMS_IMAGE_REPO}@${current}"); then
+    log "refusing $target: cannot determine release order; deploy it explicitly if intended"
+    echo "$target" >> "$state/failed"
+    exit 1
+  fi
   if ((new_time < old_time)); then
     log "refusing $target: built from an older commit than the running release; deploy it explicitly to roll back"
     echo "$target" >> "$state/failed"
