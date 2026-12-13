@@ -1,4 +1,4 @@
-FROM node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS build
+FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS build
 WORKDIR /app
 COPY package*.json ./
 RUN --mount=type=secret,id=proxy_ca NODE_EXTRA_CA_CERTS=/run/secrets/proxy_ca npm ci --no-audit --ignore-scripts
@@ -8,7 +8,7 @@ COPY public public
 COPY vite.config.ts tsconfig.json index.html ./
 RUN npm run build && npm prune --omit=dev --ignore-scripts --no-audit
 
-FROM node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
+FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f
 ARG FORMS_REVISION=dev
 ARG FORMS_CREATED=1970-01-01T00:00:00Z
 LABEL org.opencontainers.image.source="https://github.com/mattinannt/forms" \
