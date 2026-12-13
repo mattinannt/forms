@@ -1,0 +1,126 @@
+name: Main
+# Every push to main runs the full CI and security checks, then builds one
+# image, scans, signs and attests it, and promotes its digest to the
+# "production" tag. The server pulls signed releases itself (see
+# deploy/server/bin/forms-deploy); this workflow never connects to it.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: main
+  cancel-in-progress: false
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+  security:
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+
+  image:
+    needs: [ci, security]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: ${{ env.IMAGE }}:sha-${{ github.sha }}
+          build-args: FORMS_REVISION=${{ github.sha }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Scan for vulnerabilities
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: >-
+          docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD
+          aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+          image --no-progress --exit-code 1 --severity CRITICAL,HIGH --ignore-unfixed
+          "$IMAGE@$DIGEST"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - name: Sign image
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+  deploy:
+    needs: image
+    if: vars.PRODUCTION_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      GHCR_USER: ${{ github.actor }}
+      GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      DIGEST: ${{ needs.image.outputs.digest }}
+      URL: ${{ vars.PRODUCTION_URL }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Promote digest to production
+        id: promote
+        run: |
+          echo "previous=$(.github/scripts/retag.sh "$REPO" --resolve production)" >> "$GITHUB_OUTPUT"
+          .github/scripts/retag.sh "$REPO" "$DIGEST" production
+      - name: Wait for the server to report this revision
+        run: |
+          for _ in $(seq 1 60); do
+            version=$(curl -fsS --max-time 10 "$URL/health" | jq -r .version || true)
+            echo "live version: ${version:-unreachable}"
+            [[ $version == "$GITHUB_SHA" ]] && exit 0
+            sleep 10
+          done
+          echo "::error::Production did not report $GITHUB_SHA within 10 minutes. The server keeps or restores the previous release."
+          exit 1
+      - name: Check public endpoints
+        run: |
+          curl -fsS --max-time 10 "$URL/" -o /dev/null
+          curl -fsS --max-time 10 "$URL/openapi.json" | jq -e .openapi >/dev/null
+      - name: Restore the production tag
+        if: failure() && steps.promote.outputs.previous != ''
+        env:
+          PREVIOUS: ${{ steps.promote.outputs.previous }}
+        run: .github/scripts/retag.sh "$REPO" "$PREVIOUS" production

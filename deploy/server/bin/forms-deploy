@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# Pull-based deployment agent. A systemd timer runs it every minute.
+#
+# 1. Resolve the digest behind ${FORMS_IMAGE_REPO}:${FORMS_CHANNEL_TAG}.
+# 2. Stop if it is already deployed or previously failed.
+# 3. Verify its keyless cosign signature from the release workflow on main.
+# 4. Back up the database, start the new image and check its health.
+# 5. On failure, restore the previous image and, if the schema changed,
+#    the pre-deployment backup.
+#
+# Usage: forms-deploy            deploy the channel tag if it changed
+#        forms-deploy <digest>   deploy a specific signed digest (manual rollback)
+set -euo pipefail
+
+# shellcheck source=/dev/null
+. /etc/forms/deploy.env
+: "${FORMS_IMAGE_REPO:?}" "${FORMS_CHANNEL_TAG:?}" "${FORMS_SIGNER_IDENTITY:?}" "${FORMS_SIGNER_ISSUER:?}"
+
+compose_dir=/opt/forms
+state=/var/lib/forms/deploy
+db=/var/lib/forms/data/forms.sqlite
+compose=(docker compose --project-directory "$compose_dir")
+
+log() { echo "forms-deploy: $*"; }
+
+exec 9>"$state/lock"
+flock -n 9 || { log "another deployment is running"; exit 0; }
+
+resolve_digest() {
+  local path=${FORMS_IMAGE_REPO#ghcr.io/} token
+  token=$(curl -fsS --max-time 20 "https://ghcr.io/token?scope=repository:${path}:pull" | jq -er .token)
+  curl -fsSI --max-time 20 \
+    -H "Authorization: Bearer ${token}" \
+    -H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json" \
+    "https://ghcr.io/v2/${path}/manifests/${FORMS_CHANNEL_TAG}" |
+    tr -d '\r' | awk -F': ' 'tolower($1)=="docker-content-digest"{print $2}'
+}
+
+schema_version() {
+  [[ -f $db ]] || { echo 0; return; }
+  setpriv --reuid forms --regid forms --clear-groups sqlite3 "$db" 'PRAGMA user_version;'
+}
+
+set_image() {
+  umask 022
+  printf 'FORMS_IMAGE=%s\n' "$1" > "$compose_dir/.env.tmp"
+  mv "$compose_dir/.env.tmp" "$compose_dir/.env"
+}
+
+healthy() {
+  local expected=$1 body
+  for _ in $(seq 1 30); do
+    if body=$(curl -fsS --max-time 5 http://127.0.0.1:3000/health 2>/dev/null) &&
+      jq -e --arg v "$expected" '.ok == 1 and .version == $v' <<<"$body" >/dev/null; then
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+
+restore_backup() {
+  local backup=$1 stamp
+  stamp=$(date -u +%Y%m%dT%H%M%SZ)
+  log "restoring database from $backup"
+  "${compose[@]}" stop forms
+  for suffix in "" -wal -shm; do
+    [[ -e $db$suffix ]] && mv "$db$suffix" "$db$suffix.failed-$stamp"
+  done
+  zstd -qdc "$backup" | setpriv --reuid forms --regid forms --clear-groups tee "$db" >/dev/null
+}
+
+target=${1:-}
+if [[ -z $target ]]; then
+  target=$(resolve_digest)
+  [[ $target == sha256:* ]] || { log "could not resolve ${FORMS_IMAGE_REPO}:${FORMS_CHANNEL_TAG}"; exit 1; }
+  if grep -qxF "$target" "$state/failed" 2>/dev/null; then exit 0; fi
+fi
+[[ $target =~ ^sha256:[a-f0-9]{64}$ ]] || { log "invalid digest $target"; exit 2; }
+current=$(cat "$state/current" 2>/dev/null || true)
+if [[ $target == "$current" ]]; then
+  # Keep the stack running, for example after a manual stop.
+  "${compose[@]}" up -d --wait --wait-timeout 120 >/dev/null 2>&1 || true
+  exit 0
+fi
+
+image="${FORMS_IMAGE_REPO}@${target}"
+log "deploying $image (current: ${current:-none})"
+
+if ! cosign verify "$image" \
+  --certificate-identity "$FORMS_SIGNER_IDENTITY" \
+  --certificate-oidc-issuer "$FORMS_SIGNER_ISSUER" >/dev/null; then
+  log "signature verification failed for $image"
+  echo "$target" >> "$state/failed"
+  exit 1
+fi
+
+docker pull -q "$image" >/dev/null
+revision=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")
+[[ -n $revision ]] || { log "image has no revision label"; echo "$target" >> "$state/failed"; exit 1; }
+
+backup=""
+if [[ -f $db ]]; then
+  backup=$(forms-backup predeploy)
+  log "pre-deployment backup $backup"
+fi
+schema_before=$(schema_version)
+
+set_image "$image"
+if "${compose[@]}" up -d --wait --wait-timeout 120 && healthy "$revision"; then
+  echo "$target" > "$state/current"
+  [[ -n $current ]] && echo "$current" > "$state/previous"
+  echo "$(date -u +%FT%TZ) $target $revision" >> "$state/history"
+  log "deployed revision $revision with schema $(schema_version)"
+  docker image prune -af --filter "until=336h" >/dev/null || true
+  exit 0
+fi
+
+log "deployment of $revision failed"
+"${compose[@]}" logs --no-color --tail 50 forms || true
+echo "$target" >> "$state/failed"
+if [[ -z $current ]]; then
+  log "no previous release to roll back to"
+  exit 1
+fi
+if [[ -n $backup && $(schema_version) != "$schema_before" ]]; then
+  restore_backup "$backup"
+fi
+set_image "${FORMS_IMAGE_REPO}@${current}"
+if "${compose[@]}" up -d --wait --wait-timeout 120; then
+  log "rolled back to $current"
+else
+  log "rollback to $current failed; manual intervention required"
+fi
+exit 1

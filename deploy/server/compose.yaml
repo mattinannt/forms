@@ -1,0 +1,57 @@
+# Production stack installed at /opt/forms/compose.yaml by setup.sh.
+# FORMS_IMAGE (an image digest) is written to /opt/forms/.env by forms-deploy.
+name: forms
+services:
+  forms:
+    image: ${FORMS_IMAGE:?set by forms-deploy}
+    env_file: /etc/forms/forms.env
+    environment:
+      NODE_ENV: production
+      DATABASE_PATH: /data/forms.sqlite
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - /var/lib/forms/data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 20s
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    cpus: 1.5
+    pids_limit: 256
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 1s
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    command: tunnel --no-autoupdate --metrics 127.0.0.1:20241 run
+    env_file: /etc/forms/cloudflared.env
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    healthcheck:
+      test: [CMD, cloudflared, tunnel, --metrics, 127.0.0.1:20241, ready]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s

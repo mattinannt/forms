@@ -34,7 +34,11 @@ export function application(db: Database, origin: string) {
       referrerPolicy: "no-referrer",
     }),
   );
-  app.get("/health", (c) => c.json(db.one("SELECT 1 AS ok")));
+  const version = process.env.FORMS_REVISION || "dev";
+  app.get("/health", (c) => {
+    c.header("Cache-Control", "no-store");
+    return c.json({ ...db.one<{ ok: number }>("SELECT 1 AS ok"), version });
+  });
   app.get("/openapi.json", (c) => c.json(openapi));
   app.use(
     "/api/*",

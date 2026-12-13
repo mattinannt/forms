@@ -24,9 +24,9 @@ Without Docker, install Node.js 24.22.3, run `npm ci --ignore-scripts && npm run
 | DATABASE_PATH        | /data/forms.sqlite in Compose | Persistent SQLite location                                                            |
 | PORT                 | 3000                          | Internal HTTP port for standalone Node                                                |
 
-## Suggested deployment for forms.matti.sh
+## Deploying behind Cloudflare Tunnel
 
-Use one persistent Linux host and a Cloudflare Tunnel. The tunnel handles inbound connectivity while Forms and SQLite run together. This repository does not provision infrastructure.
+Use one persistent Linux host and a Cloudflare Tunnel. The tunnel handles inbound connectivity while Forms and SQLite run together. The optional [`deploy/`](../deploy) directory automates this setup on Hetzner Cloud with Terraform, signed pull-based releases and local backups. See the [production deployment reference](production.md). The manual steps are:
 
 1. Add the domain to your Cloudflare account. Create a remotely managed tunnel and install its connector as a service on the Docker host. Follow the [Cloudflare Tunnel guide](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/). Keep the connector credential outside the checkout.
 2. Set `APP_ORIGIN=https://forms.matti.sh` in the Compose environment. Set `TRUST_CLOUDFLARE=true` only if all traffic comes through the tunnel and local processes are trusted. Recreate with `docker compose up -d --build`.

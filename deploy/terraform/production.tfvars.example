@@ -1,0 +1,8 @@
+# Copy to ~/.config/forms-production/production.tfvars and fill in.
+# Never commit the filled-in copy.
+hostname              = "forms.example.com"
+cloudflare_account_id = "0123456789abcdef0123456789abcdef"
+cloudflare_zone_id    = "0123456789abcdef0123456789abcdef"
+admin_ssh_public_key  = "ssh-ed25519 AAAA... operator"
+# location    = "fsn1"
+# server_type = "cx23"

@@ -1,0 +1,13 @@
+#cloud-config
+# Creates the administrative user only. deploy/server/setup.sh configures
+# everything else and disables root login once this user has signed in.
+users:
+  - name: ${admin_user}
+    uid: "1100"
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - ${public_key}
+package_update: true

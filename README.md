@@ -1,6 +1,6 @@
 # Forms
 
-[![CI](https://github.com/mattinannt/forms/actions/workflows/ci.yml/badge.svg)](https://github.com/mattinannt/forms/actions/workflows/ci.yml)
+[![Main](https://github.com/mattinannt/forms/actions/workflows/main.yml/badge.svg)](https://github.com/mattinannt/forms/actions/workflows/main.yml)
 [![License](https://img.shields.io/badge/license-AGPL--3.0--only-17634b)](LICENSE)
 
 Build a survey, share one link, and take your responses with you. Forms is a free, open source alternative to Google Forms and Microsoft Forms. The same code runs for one person or multiple teams, with every feature available on every installation.
@@ -32,6 +32,7 @@ Open [localhost:3000](http://localhost:3000), create an account, choose **New fo
 - [Forms, teams and responses](docs/usage.md)
 - [API quickstart and MCP setup](docs/api.md)
 - [Deployment, backup and recovery](docs/hosting.md)
+- [Production deployment reference](docs/production.md)
 - [Architecture and scaling](docs/architecture.md)
 - [Contributing](CONTRIBUTING.md) and [security reporting](SECURITY.md)
 

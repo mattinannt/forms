@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# SQLite-safe online backup of the Forms database.
+#
+# Usage: forms-backup [hourly|predeploy|manual]
+# Prints the path of the verified, compressed backup.
+#
+# Uses the SQLite backup API through the sqlite3 CLI, which copies a
+# consistent snapshot including committed WAL content while the
+# application keeps running. Never copy the live database file directly.
+set -euo pipefail
+
+kind=${1:-manual}
+case $kind in hourly | predeploy | manual) ;; *) echo "unknown kind $kind" >&2; exit 2 ;; esac
+
+if [[ $(id -u) == 0 ]]; then
+  exec setpriv --reuid forms --regid forms --clear-groups "$0" "$@"
+fi
+
+db=/var/lib/forms/data/forms.sqlite
+dir=/var/lib/forms/backups
+umask 077
+
+[[ -f $db ]] || { echo "No database at $db" >&2; exit 1; }
+
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+tmp=$(mktemp "$dir/.forms-$kind-$stamp.XXXXXX")
+trap 'rm -f "$tmp" "$tmp.zst"' EXIT
+
+sqlite3 "$db" ".timeout 10000" ".backup '$tmp'"
+check=$(sqlite3 "$tmp" 'PRAGMA integrity_check;')
+[[ $check == ok ]] || { echo "Integrity check failed: $check" >&2; exit 1; }
+schema=$(sqlite3 "$tmp" 'PRAGMA user_version;')
+
+zstd -q -T0 -19 "$tmp" -o "$tmp.zst"
+zstd -q -t "$tmp.zst"
+out="$dir/forms-$kind-$stamp-v$schema.sqlite.zst"
+mv "$tmp.zst" "$out"
+
+# The first hourly backup of each day is kept as the daily backup.
+if [[ $kind == hourly ]] && ! compgen -G "$dir/forms-daily-${stamp:0:8}T*" >/dev/null; then
+  ln "$out" "$dir/forms-daily-$stamp-v$schema.sqlite.zst"
+fi
+
+prune() {
+  local pattern=$1 keep=$2
+  find "$dir" -maxdepth 1 -name "$pattern" -printf '%f\n' | sort -r | tail -n +"$((keep + 1))" |
+    while read -r f; do rm -f -- "$dir/$f"; done
+}
+prune 'forms-hourly-*.sqlite.zst' 24
+prune 'forms-daily-*.sqlite.zst' 14
+prune 'forms-predeploy-*.sqlite.zst' 10
+prune 'forms-manual-*.sqlite.zst' 5
+
+echo "$out"

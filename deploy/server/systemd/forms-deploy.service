@@ -1,0 +1,9 @@
+[Unit]
+Description=Deploy the signed Forms release from GHCR
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/forms/scripts/forms-deploy
+TimeoutStartSec=15min

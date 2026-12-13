@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Restores the newest backup into an isolated, network-less container
+# running the current release, waits for it to become healthy and prints
+# record counts. Production data and containers are not touched.
+#
+# Usage: forms-restore-test [backup-file]
+set -euo pipefail
+
+dir=/var/lib/forms/backups
+backup=${1:-$(find "$dir" -maxdepth 1 -name 'forms-*.sqlite.zst' -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)}
+[[ -f $backup ]] || { echo "No backup found." >&2; exit 1; }
+
+# shellcheck source=/dev/null
+. /opt/forms/.env
+: "${FORMS_IMAGE:?no release deployed}"
+
+name=forms-restore-test
+work=$(mktemp -d /var/lib/forms/restore-test.XXXXXX)
+cleanup() {
+  docker rm -f "$name" >/dev/null 2>&1 || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
+chown forms:forms "$work"
+chmod 700 "$work"
+zstd -qdc "$backup" | setpriv --reuid forms --regid forms --clear-groups tee "$work/forms.sqlite" >/dev/null
+
+docker rm -f "$name" >/dev/null 2>&1 || true
+docker run -d --name "$name" --network none --read-only --tmpfs /tmp \
+  --cap-drop ALL --security-opt no-new-privileges --memory 512m --health-interval 2s \
+  -e APP_ORIGIN=http://localhost:3000 -v "$work:/data" "$FORMS_IMAGE" >/dev/null
+
+for _ in $(seq 1 60); do
+  status=$(docker inspect --format '{{.State.Health.Status}}' "$name" 2>/dev/null || echo missing)
+  [[ $status == healthy ]] && break
+  [[ $status == unhealthy || $status == missing ]] && break
+  sleep 1
+done
+if [[ $status != healthy ]]; then
+  docker logs --tail 30 "$name" >&2 || true
+  echo "restore test FAILED for $backup (status $status)" >&2
+  exit 1
+fi
+
+counts=$(docker exec "$name" node -e '
+const { DatabaseSync } = require("node:sqlite");
+const db = new DatabaseSync("/data/forms.sqlite", { readOnly: true });
+const n = (t) => db.prepare(`SELECT count(*) n FROM ${t}`).get().n;
+console.log(JSON.stringify({ integrity: db.prepare("PRAGMA integrity_check").get().integrity_check,
+  schema: db.prepare("PRAGMA user_version").get().user_version,
+  users: n("users"), workspaces: n("workspaces"), forms: n("forms"), responses: n("responses") }));')
+echo "restore test passed for $(basename "$backup"): $counts"

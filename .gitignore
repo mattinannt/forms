@@ -9,3 +9,8 @@ playwright-report
 test-results
 .DS_Store
 *.log
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example

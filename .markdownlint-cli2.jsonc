@@ -5,6 +5,7 @@
     "dist/**",
     "test-results/**",
     "playwright-report/**",
+    "**/.terraform/**",
   ],
   "config": { "MD013": false },
 }
