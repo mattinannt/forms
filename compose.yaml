@@ -1,0 +1,18 @@
+services:
+  forms:
+    build: .
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      DISABLE_REGISTRATION: ${DISABLE_REGISTRATION:-false}
+      TRUST_CLOUDFLARE: ${TRUST_CLOUDFLARE:-false}
+    volumes:
+      - forms_data:/data
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+volumes:
+  forms_data:

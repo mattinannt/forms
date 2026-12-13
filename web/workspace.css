@@ -1,0 +1,282 @@
+.auth {
+  min-height: 100vh;
+  padding: 8vh 5% 150px;
+  align-items: center;
+}
+.auth form {
+  width: min(440px, 100%);
+  padding: 32px;
+}
+.auth form a {
+  font-size: 14px;
+  justify-content: center;
+}
+.auth input,
+label input:not([type="checkbox"]),
+label textarea,
+label select {
+  display: block;
+  margin-top: 8px;
+}
+.workspace {
+  min-height: 100vh;
+  background: #f6f9f6;
+  overflow-wrap: anywhere;
+}
+.bar {
+  background: white;
+  border-bottom: 1px solid var(--border);
+  padding: 15px 4%;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.bar select {
+  max-width: 230px;
+  border: 0;
+  box-shadow: none;
+  background: var(--soft);
+}
+.library,
+.editor,
+.docs {
+  width: min(92%, 1024px);
+  margin: auto;
+  padding: 56px 0 90px;
+}
+.docs {
+  max-width: 740px;
+  font-size: 17px;
+}
+.docs a {
+  color: var(--green);
+  text-decoration: underline;
+}
+.docs h1 {
+  font-size: clamp(29px, 5vw, 54px);
+}
+.docs h2,
+.library > h2 {
+  margin-top: 24px;
+}
+pre {
+  overflow: auto;
+  padding: 23px;
+  background: var(--soft);
+  border-radius: 16px;
+  font-size: 14px;
+}
+.editor {
+  max-width: 680px;
+  padding-top: 30px;
+}
+.library .cards,
+dialog .cards {
+  margin-top: 0;
+  gap: 14px;
+}
+.library h1 {
+  font-size: 36px;
+  margin-top: 6px;
+}
+.tabs {
+  gap: 4px;
+  padding: 4px;
+  background: #e8efe9;
+  border-radius: 12px;
+  width: fit-content;
+}
+.tabs button {
+  background: transparent;
+  color: var(--muted);
+  padding: 0 12px;
+  min-height: 38px;
+}
+.tabs button[aria-pressed="true"] {
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 1px 5px #2136281a;
+}
+.search {
+  width: min(32%, 260px);
+  position: relative;
+}
+.search input {
+  padding-left: 36px;
+}
+.search svg {
+  position: absolute;
+  left: 12px;
+}
+.empty {
+  padding: 55px 20px;
+  align-items: center;
+  text-align: center;
+}
+.formrow {
+  display: grid;
+  grid-template-columns: 78px 1fr 100px 150px 20px;
+  gap: 22px;
+  padding: 20px;
+  border-bottom: 1px solid var(--border);
+}
+.formrow:hover {
+  background: #e2f2e329;
+}
+.formrow:last-child {
+  border: 0;
+}
+.formrow .swatch {
+  aspect-ratio: 1.55;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.formrow small,
+.formrow span {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 450;
+}
+.badge,
+.formrow .badge {
+  background: #eef1ef;
+  color: #394941;
+  width: fit-content;
+  border-radius: 60px;
+  padding: 5px 12px;
+  text-transform: capitalize;
+  font-size: 13px;
+  font-weight: 580;
+}
+.badge.published {
+  background: #ddf6dd;
+  color: #22603b;
+}
+dialog {
+  padding: 26px;
+  width: min(94%, 600px);
+  color: inherit;
+  max-height: 90dvh;
+}
+dialog::backdrop {
+  background: #10241d70;
+}
+dialog > .between {
+  margin-bottom: 20px;
+}
+dialog .cards {
+  grid-template-columns: repeat(2, 1fr);
+}
+dialog select,
+.block select {
+  max-width: 48%;
+}
+.row button,
+.between button {
+  white-space: nowrap;
+}
+.block {
+  padding: 26px;
+}
+.block .tools {
+  gap: 0;
+}
+details div {
+  margin-top: 20px;
+}
+details p {
+  white-space: pre-wrap;
+}
+
+@media (width <=720px) {
+  .bar {
+    position: static;
+    justify-content: center;
+  }
+  .bar .row {
+    gap: 6px;
+    max-width: 100%;
+  }
+  .bar button,
+  .tabs button {
+    padding: 0 9px;
+    gap: 5px;
+  }
+  .bar select {
+    max-width: 55vw;
+  }
+  .library,
+  .editor {
+    padding-top: 27px;
+  }
+  .library > .between {
+    flex-wrap: wrap;
+  }
+  .search {
+    width: 100%;
+  }
+  .library h1 {
+    font-size: 29px;
+  }
+  .formrow {
+    grid-template-columns: 1fr auto auto;
+    gap: 10px;
+    padding: 16px;
+  }
+  .formrow .swatch,
+  .formrow > svg,
+  .formrow .row span,
+  .bar .badge {
+    display: none;
+  }
+  .block,
+  dialog {
+    padding: 15px;
+  }
+  .block .icon {
+    min-width: 34px;
+  }
+  dialog .cards {
+    grid-template-columns: 1fr;
+  }
+  dialog form.row {
+    flex-wrap: wrap;
+  }
+  .tabs {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+}
+.studio aside {
+  display: none;
+}
+
+@media (width >= 1050px) {
+  .editor.building {
+    max-width: 1160px;
+  }
+  .studio {
+    display: grid;
+    grid-template-columns: 1.08fr 1fr;
+    gap: 46px;
+    align-items: start;
+  }
+  .studio aside {
+    display: flex;
+    position: sticky;
+    top: 104px;
+    max-height: calc(100vh - 122px);
+    overflow: auto;
+    padding: 20px;
+    background: #e7efe8;
+    border-radius: 20px;
+  }
+  .studio .survey {
+    flex-shrink: 0;
+  }
+  .studio .survey form {
+    padding: 24px;
+  }
+}

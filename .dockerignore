@@ -1,0 +1,10 @@
+*
+!package*.json
+!LICENSE
+!server
+!shared
+!web
+!public
+!vite.config.ts
+!tsconfig.json
+!index.html
