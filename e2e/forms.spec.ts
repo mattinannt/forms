@@ -27,12 +27,20 @@ test("landing demo stays local", async ({ page }, info) => {
   await expect(page.getByLabel("Very happy")).not.toBeChecked();
 });
 test("publish, respond, export and archive", async ({ page }, info) => {
-  const name = "u" + crypto.randomUUID();
+  const name = crypto.randomUUID().slice(0, 6);
   await page.goto("/signup");
   await page.getByLabel("Username").fill(name);
   await page.getByLabel("Password").fill(crypto.randomUUID());
   await page.getByText("Create account", { exact: true }).click();
   await page.getByText("New form").waitFor();
+  const brand = page.getByRole("link", { name: "Forms", exact: true });
+  const lines = await brand.evaluate(async (link) => {
+    await document.fonts.ready;
+    const wordmark = document.createRange();
+    wordmark.selectNodeContents(link.lastChild!);
+    return wordmark.getClientRects().length;
+  });
+  expect(lines).toBe(1);
   await accessible(page);
   await page.getByText("New form").click();
   await page.getByRole("dialog").getByText("Start from scratch").click();

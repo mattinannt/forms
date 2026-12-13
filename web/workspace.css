@@ -33,7 +33,11 @@ label select {
   gap: 12px;
   flex-wrap: wrap;
 }
+.bar .brand {
+  white-space: nowrap;
+}
 .bar select {
+  width: auto;
   max-width: 230px;
   border: 0;
   box-shadow: none;
