@@ -99,6 +99,25 @@ docker pull -q "$image" >/dev/null
 revision=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")
 [[ -n $revision ]] || { log "image has no revision label"; echo "$target" >> "$state/failed"; exit 1; }
 
+# Refuse to move the channel to an older signed release. The created label is
+# part of the signed image configuration. An explicit digest argument is the
+# deliberate manual rollback path and skips this check.
+created_epoch() {
+  local created
+  created=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.created" }}' "$1" 2>/dev/null) || return 1
+  date -d "$created" +%s 2>/dev/null
+}
+if [[ -z ${1:-} && -n $current ]]; then
+  docker pull -q "${FORMS_IMAGE_REPO}@${current}" >/dev/null 2>&1 || true
+  new_time=$(created_epoch "$image" || echo 0)
+  old_time=$(created_epoch "${FORMS_IMAGE_REPO}@${current}" || echo 0)
+  if ((new_time < old_time)); then
+    log "refusing $target: built from an older commit than the running release; deploy it explicitly to roll back"
+    echo "$target" >> "$state/failed"
+    exit 1
+  fi
+fi
+
 backup=""
 if [[ -f $db ]]; then
   backup=$(forms-backup predeploy)

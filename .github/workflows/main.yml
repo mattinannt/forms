@@ -45,13 +45,17 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - id: created
+        run: echo "time=$(git log -1 --format=%cI)" >> "$GITHUB_OUTPUT"
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: true
           tags: ${{ env.IMAGE }}:sha-${{ github.sha }}
-          build-args: FORMS_REVISION=${{ github.sha }}
+          build-args: |
+            FORMS_REVISION=${{ github.sha }}
+            FORMS_CREATED=${{ steps.created.outputs.time }}
           provenance: mode=max
           sbom: true
           cache-from: type=gha

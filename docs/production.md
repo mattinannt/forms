@@ -117,7 +117,7 @@ All changes are scoped to the Forms hostname. Zone-wide settings are not modifie
 4. The `deploy` job in the `production` environment points the `production` tag at that exact digest and waits until `https://forms.matti.sh/health` reports the commit.
 5. Within a minute, `forms-deploy` on the server notices the new digest, verifies the signature, takes a backup, pulls and starts the new container and checks its health. On failure it restores the previous image and, if the schema changed, the pre-deployment backup. The workflow then fails and restores the tag.
 
-Only one `main.yml` run proceeds at a time. Pull request code runs only on GitHub-hosted runners and can never produce a signature the server accepts.
+The agent also refuses a tag that points at a release built from an older commit than the running one, so a moved tag cannot silently downgrade production. Only an explicit `forms-deploy <digest>` rolls back. Only one `main.yml` run proceeds at a time. Pull request code runs only on GitHub-hosted runners and can never produce a signature the server accepts.
 
 Expect a few seconds of unavailability while the container is replaced.
 
